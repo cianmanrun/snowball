@@ -5,6 +5,7 @@ const {serialize,deserialize}=require('node:v8');
 const {initial,tick,record,view,wallet}=require('./rounds.cjs');
 const {connection,inspect,transaction,events,signatures,yes}=require('./chain.cjs');
 const {policy,execute}=require('./executor.cjs');
+const {binding,route}=require('./fees.cjs');
 const {setTimeout:wait}=require('node:timers/promises');
 const configUrl='https://raw.githubusercontent.com/cianmanrun/snowball/launch/config.json';
 class Store{
@@ -26,6 +27,19 @@ class Store{
     this.pending=pending;this.state=state;
   }
   close(){this.db.close();this.lock.close()}
+}
+// Recover any distributions that someone else triggered before activation.
+// Never replay old trading signals or count a SOL top-up as a distribution.
+async function bootstrapFees(c,coin,pol,s){
+  const rows=await signatures(c,String(route(coin.mint).vault),0,s.slot);
+  const seen=new Set();
+  for(const row of rows.reverse()){
+    if(seen.has(row.signature))continue;
+    seen.add(row.signature);
+    const tx=await transaction(c,row.signature);
+    yes(tx.slot===row.slot&&tx.transaction.signatures[0]===row.signature,'Fee checkpoint mismatch');
+    for(const e of events(tx,coin,pol))if(e.creatorFee)record(s,e,pol);
+  }
 }
 async function scan(c,coin,pol,s,through,window=120) {
   if(through<=s.slot)return;
@@ -60,7 +74,14 @@ async function scan(c,coin,pol,s,through,window=120) {
     }
     for(const tx of txs){
       yes(tx.slot===slot&&ids.delete(tx.transaction.signatures[0]),'Unexpected transaction');
-      for(const e of events(tx,coin,pol))record(s,e,{...pol,stale:Date.now()-e.at>60000});
+      for(const e of events(tx,coin,pol)){
+        const stale=Date.now()-e.at>60000;
+        let liquid;
+        if(pol.enabled&&pol.share&&e.kind==='sell'&&e.sol>=500000000n&&!stale&&s.credit>=30000000n){
+          liquid=BigInt(await c.getBalance(pol.key.publicKey,'finalized'))-pol.reserve-6000000n-s.reserved;
+        }
+        record(s,e,{...pol,stale,liquid});
+      }
     }
     yes(!ids.size,'Missing transactions');
   }
@@ -124,12 +145,15 @@ async function main(){
     catch{console.warn('Mint or RPC not verified. Retrying.');await wait(12000)}
   }
   const pol=policy(env,coin),mode=pol.enabled?'execute':'observe';
-  const store=new Store(path.join(dir,coin.address+(pol.enabled?'.execution':'.observer')+'.sqlite'),[coin.address,pol.operator,pol.source].join('/'));
+  if(pol.share)await binding(c,coin,pol);
+  const store=new Store(path.join(dir,coin.address+(pol.enabled?'.execution':'.observer')+'.sqlite'),[coin.address,pol.operator,pol.source].join('/')+(pol.share?'/split-'+pol.share:''));
   if(!store.state){
     yes(!pol.enabled || !config.startSlot,'A new execution ledger must start at the live tip');
     const slot=config.startSlot||await c.getSlot('finalized');
     yes(slot>0&&Number.isSafeInteger(slot),'Invalid start slot');
-    store.save(initial(coin.address,coin.decimals,slot-1));
+    const s=initial(coin.address,coin.decimals,slot-1);
+    if(pol.share)await bootstrapFees(c,coin,pol,s);
+    store.save(s);
   }
   yes(store.state.mint===coin.address,'Wrong database');
   console.log('Verified',coin.address,mode,store.state.slot);
@@ -137,7 +161,8 @@ async function main(){
   while(true){
     try{
       const s=structuredClone(store.state);
-      if(pol.enabled)yes(s.reserved+s.spent<=pol.total,'Budget lowered below commitments');
+      if(pol.enabled&&pol.total!==null)yes(s.reserved+s.spent<=pol.total,'Budget lowered below commitments');
+      if(pol.share)yes((s.collected||0n)===s.spent+s.reserved+s.credit,'Fee ledger out of balance');
       const through=await c.getSlot('finalized');
       await scan(c,coin,pol,s,through);
       store.save(s);
@@ -154,4 +179,4 @@ async function main(){
   }
 }
 if(require.main===module)main().catch(e=>{console.error('Startup aborted:',e.message.replace(/https?:\/\/\S+/g,'[RPC]').slice(0,125));process.exit(1)});
-module.exports={Store,scan,server,configUrl};
+module.exports={Store,scan,server,configUrl,bootstrapFees};

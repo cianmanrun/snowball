@@ -36,7 +36,14 @@ function tick(s,now) {
 }
 function record(s,x,policy) {
   tick(s,x.at);
-  if(x.kind==='fund'){s.credit+=x.sol;return}
+  if(x.kind==='fund'){
+    if(x.creatorFee){
+      s.collected=(s.collected||0n)+x.sol;
+      s.collections=(s.collections||0)+1;
+      s.recentFees=[{sig:x.sig,at:x.at,sol:String(x.sol)},...(s.recentFees||[])].slice(0,50);
+    }
+    s.credit+=x.sol;return
+  }
   if(x.kind==='debit'||x.kind==='sell'){
     for(const r of s.rounds){
       if(r.status==='done')continue;
@@ -48,7 +55,8 @@ function record(s,x,policy) {
   if(x.wallet===policy.operator || x.wallet===policy.source)return;
   let r=s.rounds.find(r=>r.status==='open');
   if(x.kind==='sell'&&x.sol>=MIN_SELL){
-    const budget=min(s.credit,policy.total-s.spent-s.reserved,policy.perBuy,x.sol);
+    const remaining=policy.total===null?s.credit:policy.total-s.spent-s.reserved;
+    const budget=min(s.credit,remaining,policy.perBuy??x.sol,x.sol,policy.liquid??s.credit);
     if(!policy.enabled||budget<MIN_FEES||policy.stale){s.skipped++;return}
     if(!r){
       r={id:s.nextId++,at:x.at,status:'open',closesAt:null,spots:[],dumps:[],buys:[],
@@ -98,6 +106,8 @@ function view(s,mode,issue){
       dueAt:p.dueAt,state:p.state,tokens:units(p.tokens),sentSig:p.sentSig}))
   }));
   return {mint:s.mint,status:issue?'paused':mode,slot:s.slot,updatedAt:s.now,observed:s.observed,
+    creatorFees:{collectedLamports:String(s.collected||0n),distributions:s.collections||0,
+      recent:(s.recentFees||[]).map(({sig,at,sol})=>({sig,at,lamports:sol})),lastCheck:s.feeCheck||null},
     skipped:s.skipped,offline:!!issue,scoop:{minSellSol:0.5,spots:5,minBuySol:0.1,capPct:20,holdMin:1,
       potSol:money(s.credit),stockTokens:units(s.carry),current:rounds.find(r=>r.status!=='done')||null,
       scoops:rounds,totals:{scoops:s.nextId-1,solSpent:money(s.spent),tokensScooped:units(s.bought),

@@ -3,6 +3,7 @@ const {Connection,PublicKey}=require('@solana/web3.js');
 const {unpackMint,NATIVE_MINT,TOKEN_PROGRAM_ID,TOKEN_2022_PROGRAM_ID}=require('@solana/spl-token');
 const pump=require('@pump-fun/pump-sdk'), amm=require('@pump-fun/pump-swap-sdk');
 const bs58=require('bs58').default;
+const {confirmedFees}=require('./fees.cjs');
 const MAINNET='5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
 const program=String(pump.PUMP_PROGRAM_ID),swap=String(pump.PUMP_AMM_PROGRAM_ID);
 const coders={[program]:pump.PUMP_SDK.offlinePumpProgram.coder.events,[swap]:amm.OFFLINE_PUMP_AMM_PROGRAM.coder.events};
@@ -83,6 +84,8 @@ function events(tx,coin,policy){
   yes(at>0,'Missing block time');
   const out=[],bals=flows(tx,coin.address),keys=tx.transaction.message.accountKeys;
   const add=e=>out.push({...e,sig,at,slot:tx.slot});
+  const paid=confirmedFees(tx,coin,policy);
+  if(paid)add({kind:'fund',sol:paid,creatorFee:true});
   // Only direct, signed transfers from the designated source fund the fee ledger.
   for(const i of tx.transaction.message.instructions){
     const p=i.parsed?.info;
