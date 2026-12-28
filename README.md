@@ -4,7 +4,7 @@ This repository separates three capabilities. Publishing the mint does not grant
 
 | Component | Role |
 | --- | --- |
-| [GitHub Pages](https://cianmanrun.github.io/snowball/) | Public interface, calculator and pre-launch state |
+| [GitHub Pages](https://watchsnowball.fun/) | Public interface, calculator and pre-launch state |
 | [Launch configuration](https://github.com/cianmanrun/snowball/blob/launch/config.json) | Public mint, start slot and optional HTTPS data origin. Only repository writers can update it. |
 | [Node worker](engine/worker.cjs) | Read-only observer by default. Execution requires a local mint-bound mandate and a dedicated signer. |
 

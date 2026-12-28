@@ -32,7 +32,7 @@ with sync_playwright() as pw:
    path=url.path
    mint=fixtures['mint']
    if url.netloc=='local.test':
-    f=docs/path.removeprefix('/snowball/')
+    f=docs/path.removeprefix('/')
     if f.is_dir():f=f/'index.html'
     if f.is_file() and f.resolve().is_relative_to(docs):return route.fulfill(path=f)
     return route.fulfill(status=404)
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
    else:return route.abort()
    route.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
   ctx.route('**/*',handler)
-  page.goto('https://local.test/snowball/')
+  page.goto('https://local.test/')
   page.wait_for_timeout(500)
   assert 'CA TBA' in page.locator('body').inner_text()
   mode='active'
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
   page.locator('.sc-look input').fill(fixtures['buyer'])
   page.locator('.sc-look button').first.click()
   page.wait_for_function("document.querySelector('.sc-look').innerText.includes('300')")
-  page.goto('https://local.test/snowball/paid/')
+  page.goto('https://local.test/paid/')
   page.wait_for_selector('a[href="https://solscan.io/tx/paid"]',state='attached')
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   assert not errors,errors

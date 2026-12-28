@@ -1,7 +1,7 @@
 ﻿"""The public Snowball copy. Both pages share the same text and thresholds."""
 TEXT = {
-    'https://scoopsol.fun/opengraph-image':'https://cianmanrun.github.io/snowball/opengraph-image.png',
-    'scoopsol.fun':'cianmanrun.github.io/snowball',
+    'https://scoopsol.fun/opengraph-image':'https://watchsnowball.fun/opengraph-image.png',
+    'scoopsol.fun':'watchsnowball.fun',
     'buy right after a dump, get extra coins':'One sell, five spots, one snowball',
     'Someone dumps, you get the scoop':'Every dump starts a snowball.',
     'Someone <span class="sc-word"><i>dumps,</i>':'Every <span class="sc-word"><i>dump</i>',

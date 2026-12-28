@@ -7,7 +7,7 @@ from snow_copy import copy
 base = Path(__file__).resolve().parent
 site = base / 'site'
 out = base / 'docs'
-prefix = '/snowball'
+domain = 'watchsnowball.fun'
 X_PROFILE = 'https://x.com/WatchItSnowball'
 manifest = json.loads((base / 'manifest.json').read_bytes())
 theme = dict(zip('1F1B29 FFF4DD FFFCF1 FAE2BA A8A8AC 5E5E5C D4D5D7 EDBE7C CB8B47 DE3B50 F58A93 A92338'.split(),[COLORS[c] for c in 'Kvwcgdlbsrpm']))
@@ -42,14 +42,14 @@ def frontend(js,home):
     js=js.replace('tokensPayouts','tokensScooped')
     js=js.replace('id:"scoops"','id:"rounds"')
     js=js.replace('Minimum buy of $'+'{e.minBuySol} SOL or more','$'+'{e.minBuySol} SOL minimum')
-    js=js.replace('href:"/"','href:"/snowball/"').replace('"/paid"','"/snowball/paid/"')
+    js=js.replace('"/paid"','"/paid/"')
     js=js.replace('===e.href?"page"', '.replace(/\\/?$/,"/")===e.href?"page"')
     for name in ('coin','state','paid'):
-        js=js.replace('"/api/'+name+'"','"/snowball/api/'+name+'.json"')
+        js=js.replace('"/api/'+name+'"','"/api/'+name+'.json"')
     # The project has no token or payouts. Never send entered addresses to another project.
     if home:
         js=replace_once(js,'d(!0);try{let s=await fetch(','if(!o.y.ca)return u(e.none);d(!0);try{let s=await fetch(')
-        js=js.replace('/api/wallet/$'+'{t}',prefix+'/api/wallet/$'+'{t}.json')
+        js=js.replace('/api/wallet/$'+'{t}','/api/wallet/$'+'{t}.json')
     renderer,var,addr,cls,link=('s','i','t','t','n') if home else ('t','l','o','o','s')
     jsx='(0,'+renderer+'.jsx)'
     pending='(0,'+renderer+'.jsxs)("div",{className:"sc-chip prelaunch",children:['+jsx+'("b",{children:"$SNOWBALL"}),'+jsx+'("code",{children:"CA TBA"})]})'
@@ -58,11 +58,11 @@ def frontend(js,home):
     if home:
         js=replace_once(js,'children:e}):null},"Z",0,d]', 'children:e}):'+jsx+'("button",{disabled:!0,type:"button",className:t,title:"Waiting for the token launch",children:e})},"Z",0,d]')
     for endpoint in ('coin','state','paid'):
-        js=js.replace('fetch("/snowball/api/'+endpoint+'.json",{cache:"no-store"})','window.Snowball.read("'+endpoint+'")')
+        js=js.replace('fetch("/api/'+endpoint+'.json",{cache:"no-store"})','window.Snowball.read("'+endpoint+'")')
     js=js.replace('c=l.ca?null:setTimeout(r,5e3)','c=setTimeout(r,l.ca&&!l.preview?15000:750)')
     js=js.replace('r=i.ca?null:setTimeout(c,5e3)','r=setTimeout(c,i.ca&&!i.preview?15000:750)')
     js=js.replace('if(!o.y.ca)return u(e.none);','if(!window.Snowball.active)return u(e.none);if(!window.Snowball.connected)return u("Reward history is not connected yet.");')
-    js=js.replace('fetch(`/snowball/api/wallet/\u0024{t}.json`,{cache:"no-store"})','window.Snowball.read("wallet/"+t)')
+    js=js.replace('fetch(`/api/wallet/\u0024{t}.json`,{cache:"no-store"})','window.Snowball.read("wallet/"+t)')
     js=js.replace('No rewards yet. Snowball has not launched.', 'No rewards for this address yet.')
     js=js.replace('The list is not loading right now. It keeps trying.','Payout history is not connected. Checking again shortly.')
     js=js.replace('d?p?u.open:u.holding:u.idle','d?p?u.open:u.holding:window.Snowball.note||u.idle')
@@ -74,17 +74,16 @@ def frontend(js,home):
     return js
 
 def html(s):
-    s=tint(copy(sprite_paths(s))).replace('/_next/',prefix+'/_next/')
-    s=s.replace('href="/"','href="/snowball/"').replace('href="/paid"','href="/snowball/paid/"')
+    s=tint(copy(sprite_paths(s)))
+    s=s.replace('href="/paid"','href="/paid/"')
     s=s.replace('id="scoops"','id="rounds"')
-    s=s.replace('/favicon.svg','/snowball/favicon.svg').replace('/logo.png','/snowball/logo.png')
     s=replace_once(s,'<a class="sc-x" href="https://x.com/scooponsol" target="_blank" rel="noopener noreferrer"',
         f'<div class="sc-chip prelaunch"><b>$SNOWBALL</b><code>CA TBA</code></div><a class="sc-x" href="{X_PROFILE}" target="_blank" rel="noopener noreferrer"')
     s=s.replace('</dl></div></section>','</dl><button disabled="" type="button" class="sc-btn" title="Waiting for the token launch">Buy $SNOWBALL</button></div></section>')
     for asset in ("1ct550z-8g09p.css","2kos_0dg8y6xy.js","3gtdg9bb1rzau.js","favicon.svg","logo.png"):
-        s=s.replace('/'+asset,'/'+asset+'?v=snowball5')
+        s=s.replace('/'+asset,'/'+asset+'?v=snowball6')
     s=s.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
-    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=5"></script>',1)
+    return s.replace('<head>','<head><script src="/snowball.js?v=6"></script>',1)
 
 for key,row in manifest.items():
     src=site/row['path']
@@ -94,7 +93,7 @@ for key,row in manifest.items():
     dest=out/row['path']
     if src.suffix=='.html':data=html(data.decode()).encode()
     elif src.suffix=='.js':
-        js=data.decode().replace('/_next/',prefix+'/_next/')
+        js=data.decode()
         if 'scooponsol' in js:js=frontend(js,'2kos' in src.name)
         data=js.encode()
     elif src.suffix=='.css':
@@ -106,4 +105,5 @@ for key,row in manifest.items():
 for key,value in {'state':{},'coin':{'ca':None,'buyUrl':None},'paid':{'rows':[],'offline':False}}.items():
     (out/'api'/f'{key}.json').write_text(json.dumps(value)+'\n',encoding='utf8')
 (out/'.nojekyll').touch()
+(out/'CNAME').write_bytes((domain+'\n').encode('ascii'))
 print('Built Snowball pages.')
