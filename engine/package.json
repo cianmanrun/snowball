@@ -13,7 +13,8 @@
     "@solana/spl-token": "0.4.15",
     "@solana/web3.js": "1.99.0",
     "bn.js": "5.2.5",
-    "bs58": "6.0.0"
+    "bs58": "6.0.0",
+    "bigint-buffer": "file:./int-bytes"
   },
   "private": true,
   "engines": {
@@ -23,6 +24,6 @@
     "stream-json": "3.9.1",
     "uuid": "11.1.1",
     "toml": "5.0.1",
-    "bigint-buffer": "file:./int-bytes"
+    "bigint-buffer": "$bigint-buffer"
   }
 }
