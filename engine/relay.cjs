@@ -80,4 +80,4 @@ async function run(){
   }
 }
 if(require.main===module)run().catch(e=>{console.error(e.message.slice(0,180));process.exitCode=1});
-module.exports={publicServer};
+module.exports={publicServer,openRelay};
