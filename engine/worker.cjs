@@ -127,7 +127,7 @@ function server(get){
     }
     if(!s)return send(503,{status:'waiting'});
     const offline=issue||Date.now()-s.now>60000;
-    const meta={mint:s.mint,offline:!!offline};
+    const meta={mint:s.mint,updatedAt:s.now,slot:s.slot,offline:!!offline};
     if(route==='/api/state.json')return send(200,view(s,mode,offline));
     if(route==='/api/paid.json')return send(200,{...meta,rows:s.payouts.slice(0,200).map(({units,...v})=>({...v,amount:Number(units)/10**s.decimals}))});
     const m=route.match(/^\/api\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\.json$/);

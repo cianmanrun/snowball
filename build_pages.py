@@ -68,6 +68,9 @@ def frontend(js,home):
     js=js.replace('d?p?u.open:u.holding:u.idle','d?p?u.open:u.holding:window.Snowball.note||u.idle')
     js=js.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
     js=js.replace('Sending…','Awaiting confirmation').replace('coins on the way','payout pending')
+    js=js.replace('e?2e3:5e3','e?900:1200')
+    js=js.replace('setTimeout(n,1e4)};return n(),()=>','setTimeout(n,1500)};return n(),()=>')
+    js=js.replace('setTimeout(s,1e4)};return s(),()=>','setTimeout(s,1500)};return s(),()=>')
     return js
 
 def html(s):
@@ -79,9 +82,9 @@ def html(s):
         f'<div class="sc-chip prelaunch"><b>$SNOWBALL</b><code>CA TBA</code></div><a class="sc-x" href="{X_PROFILE}" target="_blank" rel="noopener noreferrer"')
     s=s.replace('</dl></div></section>','</dl><button disabled="" type="button" class="sc-btn" title="Waiting for the token launch">Buy $SNOWBALL</button></div></section>')
     for asset in ("1ct550z-8g09p.css","2kos_0dg8y6xy.js","3gtdg9bb1rzau.js","favicon.svg","logo.png"):
-        s=s.replace('/'+asset,'/'+asset+'?v=snowball4')
+        s=s.replace('/'+asset,'/'+asset+'?v=snowball5')
     s=s.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
-    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=4"></script>',1)
+    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=5"></script>',1)
 
 for key,row in manifest.items():
     src=site/row['path']

@@ -18,3 +18,6 @@ button.sc-btn[disabled],button.sc-btn[disabled]:hover{cursor:not-allowed;backgro
 html[data-ca-test] body:before{content:"CA TEST ONLY  /  This token is not Snowball. Rewards are off.";display:block;background:#10284b;color:#fff;font:600 14px/1.45 system-ui;text-align:center;padding:7px 10px}
 html[data-ca-test] .sc-chip b{font-size:0}
 html[data-ca-test] .sc-chip b:after{content:"TEST CA";font-size:13px}
+
+html[data-ca-test] .sc-btn[href*="pump.fun/coin"]{font-size:0}
+html[data-ca-test] .sc-btn[href*="pump.fun/coin"]:after{content:"View test token";font-size:15px}

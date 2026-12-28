@@ -4,6 +4,32 @@
   const root = "https://raw.githubusercontent.com/cianmanrun/snowball/refs/heads/launch/config.json";
   let cfg = {ca:null,api:null,buyUrl:null}, loaded = 0, inflight;
   let notice = "", phase = "waiting";
+  let feed, lastSigned=0, retryAfter=0;
+  const json = async (url,ms) => {
+    const r=await fetch(url,{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(ms)});
+    if(!r.ok)throw Error("Unavailable");
+    return r.json();
+  };
+  async function config(now) {
+    if(now>=retryAfter)try{
+      if(!feed||feed.until<now){
+        const d=await json(root.replace("config.json","live.json")+"?v="+Math.floor(now/30000),2500);
+        if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(d.origin))throw Error("Invalid feed");
+        const key=await crypto.subtle.importKey("jwk",d.publicKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+        feed={key,origin:d.origin,until:now+60000};
+      }
+      const signed=await json(feed.origin+"/api/launch.json",2000);
+      const bytes=Uint8Array.from(atob(signed.signature),x=>x.charCodeAt(0));
+      if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},feed.key,bytes,new TextEncoder().encode(signed.payload)))throw Error("Invalid signature");
+      const body=JSON.parse(signed.payload);
+      if(!Number.isSafeInteger(body.now)||body.now<lastSigned||Math.abs(Date.now()-body.now)>45000)throw Error("Stale feed");
+      lastSigned=body.now;
+      return body;
+    }catch{feed=null;retryAfter=now+5000}
+    const backup=await json(root+"?v="+Math.floor(now/2000),3000);
+    if(lastSigned&&(!backup.ca||cfg.ca&&!cfg.preview&&cfg.ca!==backup.ca))return cfg.preview?{ca:null,api:null}:cfg;
+    return backup;
+  }
   const response = data => new Response(JSON.stringify(data),{headers:{"Content-Type":"application/json"}});
   function status(text) {
     notice = text;
@@ -23,9 +49,7 @@
     if (now-loaded < (cfg.ca&&!cfg.preview?1800:500) || (document.hidden && loaded)) return cfg;
     inflight = (async()=>{
       try {
-        const r = await fetch(root+"?v="+Math.floor(now/(cfg.ca&&!cfg.preview?2000:750)),{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(3500)});
-        if(!r.ok) throw Error("configuration unavailable");
-        const {ca:official,api,previewCa,previewUntil}=await r.json();
+        const {ca:official,api,previewCa,previewUntil}=await config(now);
         const preview=official===null&&!api&&!!previewCa&&Number.isSafeInteger(previewUntil)&&previewUntil>Date.now();
         const ca=preview?previewCa:official;
         if(ca!==null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca)) throw Error("bad mint");
@@ -43,7 +67,7 @@
     return inflight;
   }
   async function read(path) {
-    const {ca,api}=await refresh();
+    const {ca,api}=path==="coin"||!loaded?await refresh():cfg;
     if(path==="coin")return response(cfg);
     const fallback=()=>response({mint:ca,offline:!!ca,rows:[]});
     if(!ca || !api) {
@@ -52,10 +76,11 @@
       return fallback();
     }
     try{
-      const res=await fetch(api+"/api/"+path+".json",{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(7000)});
+      const res=await fetch(api+"/api/"+path+".json",{cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(3500)});
       if(!res.ok)throw Error("backend");
       const data=await res.json();
-      if(data.mint!==cfg.ca)throw Error("wrong mint");
+      if(data.mint!==cfg.ca||api!==cfg.api)throw Error("wrong feed");
+      if(data.updatedAt && Math.abs(Date.now()-data.updatedAt)>30000)throw Error("stale data");
       if(path==="state"){
         const stale=!data.updatedAt || Math.abs(Date.now()-data.updatedAt)>60000;
         phase=(stale||data.offline)?"paused":data.status;
@@ -71,6 +96,6 @@
       return path.startsWith("wallet/")?new Response(null,{status:503}):fallback();
     }
   }
-  window.Snowball = {read,get active(){return !!cfg.ca}, get connected(){return !!cfg.api},get note(){return notice}};
+  window.Snowball = {read,get active(){return !!cfg.ca}, get connected(){return !!cfg.api},get note(){return notice},get lastSigned(){return lastSigned}};
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh()});
 })();
