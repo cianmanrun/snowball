@@ -3,7 +3,7 @@
 const {setTimeout:wait}=require('node:timers/promises');
 const {connection,yes}=require('./chain.cjs');
 const {check}=require('./check-fees.cjs');
-const {readLaunch,publish}=require('./launch.cjs');
+const {readLaunch,publish,writeFeed}=require('./launch.cjs');
 const {openRelay}=require('./relay.cjs');
 const {main}=require('./worker.cjs');
 
@@ -55,6 +55,7 @@ async function run(env){
   approved(env,current.ca);
   const report=await check(connection(),env,env.MINT);
   yes(report.ready&&report.splitVerified,'Funding or creator configuration incomplete');
+  writeFeed({ca:env.MINT,api:current.api||null});
   await main(mint=>{void monitor(mint,env).catch(e=>console.error(clean(e)))});
 }
 if(require.main===module)run(process.env).catch(e=>{console.error('Cannot start:',clean(e));process.exit(1)});

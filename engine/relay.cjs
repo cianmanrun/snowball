@@ -5,7 +5,7 @@ const http=require('node:http'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
 const {setTimeout:wait}=require('node:timers/promises');
 const allow=/^\/api\/(?:state|paid|wallet\/[1-9A-HJ-NP-Za-km-z]{32,44})\.json$/;
-function publicServer(origin,nonce){
+function publicServer(origin,nonce,feed){
   return http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('Access-Control-Allow-Origin','*');
@@ -14,6 +14,9 @@ function publicServer(origin,nonce){
     const reply=(code,body)=>{res.writeHead(code);res.end(JSON.stringify(body))};
     if(req.method!=='GET')return reply(405,{error:'GET only'});
     if(req.url==='/ready/'+nonce)return reply(200,{nonce});
+    if(req.url==='/api/launch.json'&&feed){
+      try{return reply(200,feed())}catch{return reply(503,{offline:true})}
+    }
     if(!allow.test(req.url)||!origin)return reply(404,{error:'Not found'});
     try{
       const r=await fetch(origin+req.url,{signal:AbortSignal.timeout(4000),redirect:'error'});
@@ -24,8 +27,8 @@ function publicServer(origin,nonce){
     }catch{reply(503,{offline:true})}
   });
 }
-async function openRelay(origin){
-  const nonce=crypto.randomUUID(),svc=publicServer(origin,nonce);
+async function openRelay(origin,feed){
+  const nonce=crypto.randomUUID(),svc=publicServer(origin,nonce,feed);
   await new Promise((ok,no)=>svc.once('error',no).listen(0,'127.0.0.1',ok));
   const child=spawn('cloudflared',['tunnel','--no-autoupdate','--protocol','http2','--url','http://127.0.0.1:'+svc.address().port],
     {windowsHide:true,stdio:['ignore','pipe','pipe']});
