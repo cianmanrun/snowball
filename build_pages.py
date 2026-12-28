@@ -1,4 +1,4 @@
-﻿"""Build the two Snowball pages from the immutable source archive."""
+"""Build the two Snowball pages from the immutable source archive."""
 from pathlib import Path
 import json, hashlib, re
 from snow_art import sprite_paths, client_art, icon, COLORS
@@ -59,6 +59,17 @@ def frontend(js,home):
         'href:'+var+'.y.links.x||void 0,"aria-disabled":!'+var+'.y.links.x||void 0,"aria-label":"Snowball on X",title:"X account pending"')
     if home:
         js=replace_once(js,'children:e}):null},"Z",0,d]', 'children:e}):'+jsx+'("button",{disabled:!0,type:"button",className:t,title:"Waiting for the token launch",children:e})},"Z",0,d]')
+    for endpoint in ('coin','state','paid'):
+        js=js.replace('fetch("/snowball/api/'+endpoint+'.json",{cache:"no-store"})','window.Snowball.read("'+endpoint+'")')
+    js=js.replace('c=l.ca?null:setTimeout(r,5e3)','c=setTimeout(r,l.ca?15000:2200)')
+    js=js.replace('r=i.ca?null:setTimeout(c,5e3)','r=setTimeout(c,i.ca?15000:2200)')
+    js=js.replace('if(!o.y.ca)return u(e.none);','if(!window.Snowball.active)return u(e.none);if(!window.Snowball.connected)return u("Reward history is not connected yet.");')
+    js=js.replace('fetch(`/snowball/api/wallet/\u0024{t}.json`,{cache:"no-store"})','window.Snowball.read("wallet/"+t)')
+    js=js.replace('No rewards yet. Snowball has not launched.', 'No rewards for this address yet.')
+    js=js.replace('The list is not loading right now. It keeps trying.','Payout history is not connected. Checking again shortly.')
+    js=js.replace('d?p?u.open:u.holding:u.idle','d?p?u.open:u.holding:window.Snowball.note||u.idle')
+    js=js.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
+    js=js.replace('Sending…','Awaiting confirmation').replace('coins on the way','payout pending')
     return js
 
 def html(s):
@@ -70,8 +81,9 @@ def html(s):
         '<div class="sc-chip prelaunch"><b>$SNOWBALL</b><code>CA TBA</code></div><a class="sc-x" aria-disabled="true" title="X account pending"')
     s=s.replace('</dl></div></section>','</dl><button disabled="" type="button" class="sc-btn" title="Waiting for the token launch">Buy $SNOWBALL</button></div></section>')
     for asset in ("1ct550z-8g09p.css","2kos_0dg8y6xy.js","3gtdg9bb1rzau.js","favicon.svg","logo.png"):
-        s=s.replace('/'+asset,'/'+asset+'?v=snowball1')
-    return s
+        s=s.replace('/'+asset,'/'+asset+'?v=snowball2')
+    s=s.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
+    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=2"></script>',1)
 
 for key,row in manifest.items():
     src=site/row['path']

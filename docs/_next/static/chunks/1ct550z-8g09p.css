@@ -5,6 +5,10 @@
 
 .sc-chip.prelaunch code{display:inline;color:var(--accent);font-weight:600;white-space:nowrap}
 .sc-x[aria-disabled]{cursor:default;color:var(--k)}
+html[data-rewards-unavailable=true] .sc-nums dd{font-size:0}
+html[data-rewards-unavailable=true] .sc-nums dd small{display:none}
+html[data-rewards-unavailable=true] .sc-nums dd:after{content:"—";font-size:24px}
+@media(max-width:760px){.sc-chip:not(.prelaunch) button{font-size:0}.sc-chip:not(.prelaunch) button:after{content:"Copy CA";font-size:12px;white-space:nowrap}}
 button.sc-btn[disabled],button.sc-btn[disabled]:hover{cursor:not-allowed;background:#365e91;color:white;transform:none}
 .sc-top-art svg path:nth-child(6),.sc-name svg path:nth-child(6){fill:#ff9485}
 .sc-row ul .sc-spot:nth-child(2) .sc-cone path:last-child{fill:#3175d9}

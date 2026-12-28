@@ -1,0 +1,9 @@
+{
+  "name": "@snowball/unsigned-layout",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": {
+    "bn.js": "5.2.5"
+  }
+}

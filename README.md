@@ -1,26 +1,47 @@
-﻿# Snowball
+# Snowball launch operations
 
-[Home](https://cianmanrun.github.io/snowball/) · [Payouts](https://cianmanrun.github.io/snowball/paid/)
+This repository separates three capabilities. Publishing the mint does not grant permission to spend funds.
 
-This is the pre-launch website. No contract or X profile is configured.
-The rules and calculator describe a proposed mechanism. There is no live buyback
-executor, payout service or wallet connection in this repository. The empty history
-belongs to Snowball. No records are imported from the reference project.
+| Component | Role |
+| --- | --- |
+| [GitHub Pages](https://cianmanrun.github.io/snowball/) | Public interface, calculator and pre-launch state |
+| [Launch configuration](https://github.com/cianmanrun/snowball/blob/launch/config.json) | Public mint, start slot and optional HTTPS data origin. Only repository writers can update it. |
+| [Node worker](engine/worker.cjs) | Read-only observer by default. Execution requires a local mint-bound mandate and a dedicated signer. |
 
-## Build the Pages site
+## Before launch
 
-Run `python -B build_pages.py` with Python 3.10 or newer. The generator validates the
-input manifest, applies the English copy in `snow_copy.py`, the pixel sprites in
-`snow_art.py` and the theme in `snow.css`. The generated site is committed under
-`docs/` for GitHub Pages on main. Its public path is `/snowball/`.
+Use Node 24 with npm. From the engine directory run `npm ci --ignore-scripts`, `npm test`, and `npm run check`. The last command checks the Solana mainnet genesis and reads the public configuration. It does not sign. The lockfile uses an unsigned byte-layout adapter in place of a vulnerable native dependency. Node 24 reports its SQLite module as experimental.
 
-The generated logo and social card are checked in. To redraw them after editing the
-sprite, install Playwright for Python and Chrome, then run `python -B render_brand.py`.
-The artwork uses the same pixel grid and fonts as the pages.
+Start `npm start` to wait for the launch configuration or use `node --env-file=.env worker.cjs` with a private local environment file. Optional overrides are documented in [the example](engine/.env.example). Place the database on persistent storage, with access restricted to the operator. The worker exposes a loopback GET-only API on port 8826. No browser or HTTP endpoint can select a trading key or approve an order. Run one worker per ledger. Do not place a ledger inside the web root.
 
-## Original reference archive
+### Publish the mint
 
-The files in `site/`, the original screenshots, local launcher and manifest remain
-intact as source inputs. The original local launcher previews the original archive
-only. GitHub Pages publishes **docs/** exclusively.
+From a trusted workstation with GitHub CLI access run `node launch.cjs MINT`. This checks the mint, decimals, freeze authority, Pump curve, SOL quote and canonical pool if graduated. Confirm the intended mint independently before publishing. The command writes to the launch branch with an expected file SHA. It will not replace a published address. The visible browser checks the config about every 2.2 seconds before launch, subject to caching, background tabs, rate limits and network delays. The Pump link is computed from the mint. A GitHub Pages rebuild is not needed. The read-only observer checks every five seconds and pins the first verified mint until restarted.
 
+### Publish data
+
+For a public installation use a persistent host, an HTTPS reverse proxy and a dedicated archive-capable Solana RPC. Expose only GET /api/state.json, /api/paid.json and /api/wallet/PUBLIC_KEY.json via TLS. Disable caching, limit requests, avoid logging wallet searches and leave /health local. Then run `node launch.cjs MINT https://YOUR-API-HOST` to bind the origin. Its response must be recent and match the mint. The browser rejects mismatched data. A local listener alone cannot serve visitors on GitHub Pages.
+
+The API exposes the latest 30 rounds, 200 confirmed payouts and per-wallet results. The dashboard reports monitoring, paused or funding status. If an origin is absent, the purchase link may be active but rewards are inactive. No private API keys belong on the launch branch. The history starts at the launch checkpoint. Switching from observation to spending creates a separate ledger with no retroactive payouts.
+
+## Funding and execution
+
+Execution is disabled by default. Before enabling it, independently review the program, account ownership, mint and spending policy. Use a dedicated operator with recoverable credentials and no unrelated funds. The signer is a local Solana CLI keypair file outside the repo. Protect it with OS access controls. Do not share it in messages or upload it to GitHub. Review the approval and test with a limited balance before relying on unattended execution. This repository has not executed a live mainnet buyback or payout.
+
+On a private machine set MODE to execute and bind both MINT and CONFIRM_MAINNET_MINT to the verified address. Set OPERATOR to the signer public key and FEE_SOURCE to the separate public address used to forward creator fees. Specify the signer path, reserve, slippage in basis points, per-order and lifetime lamport limits. There is no default spending budget. A first execution run starts at the current finalized tip. Check /health before funding. Leave START_SLOT unset. A remote CA change cannot turn on execution.
+
+Forward collected creator fees manually from the designated source after activation. Only successful direct signed System Program transfers from that address are credited. This is a funding ledger, not independent proof of creator-fee origin. No automatic creator-vault sweep occurs. Fund network fees, account creation and the reserve separately. A buyback cannot exceed a qualifying sell, the remaining credited balance or the configured order and cumulative limits. Network fees and rent are additional. Keep a separate balance for them.
+
+- A finalized sell of at least 0.5 SOL on the SOL Pump curve or canonical PumpSwap pool is eligible with at least 0.03 SOL of spendable credit. Signals older than 60 seconds are skipped. Further qualifying sells can add to the same open round.
+- Only a signed direct trader with an unambiguous event and matching net token delta can take a spot. Program-owned routers, same-wallet multi-leg swaps, the operator, funding source and triggering sellers are excluded. The first five distinct eligible buyers of at least 0.1 SOL get one spot each. Thresholds use the decoded venue event, not the fee payer's wallet delta.
+- The window closes when full or 60 seconds after the first qualifying buy. There is no countdown until the first buyer. Each buyer must hold for 60 seconds after their own trade. The worker checks mint-visible outflows and rechecks the credited token account before payment. Unchecked transfers from unrelated secondary accounts may be invisible. A different wallet is not proof of a different person.
+- Shares use entry SOL weights. The upper bound is 20% of raw tokens acquired in that buy. Rounding dust, forfeited and excess tokens roll forward into a later funded round. The calculator is illustrative. Current rules make no price or return guarantee.
+- A preflight simulation must succeed. The SQLite outbox persists signed bytes before transmission. Retries reuse the same bytes. Finalized signatures plus actual token balance changes determine receipts. An ambiguous expired signature or a failed payout stops that queue until reviewed. Never delete the ledger or sign a replacement without reconciliation.
+
+## Maintenance
+
+Create a file named PAUSE inside DATA_DIR to stop new submissions. Previously submitted transactions may still finalize. Stop the process before backing up both database and outbox. Do not run two independent execution databases against the same wallet. Watch slot lag, pending orders, account reserves, signer access and RPC rate limits. On any anomaly stop the process and compare the outbox signature with finalized chain history. The worker deliberately has no remote cash-out, key export or manual retry endpoint.
+
+## Rebuild the site
+
+Run `python -B build_pages.py` from the repository root and commit docs with the source edits. The UI keeps the reference typography, layout and calculator. Pixel art and text live in snow_art.py, snow_copy.py and snow.css. Use render_brand.py with Playwright and Chrome to regenerate preview art. docs/snowball.js handles public config and read-only data. The site directory and original launcher remain the unmodified reference archive. No previous payouts or wallet history are used in Snowball.
