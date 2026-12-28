@@ -1,7 +1,7 @@
 // Read-only configuration. No API credentials, private keys or wallet permissions.
 (() => {
   "use strict";
-  const root = "https://raw.githubusercontent.com/cianmanrun/snowball/launch/config.json";
+  const root = "https://raw.githubusercontent.com/cianmanrun/snowball/refs/heads/launch/config.json";
   let cfg = {ca:null,api:null,buyUrl:null}, loaded = 0, inflight;
   let notice = "", phase = "waiting";
   const response = data => new Response(JSON.stringify(data),{headers:{"Content-Type":"application/json"}});

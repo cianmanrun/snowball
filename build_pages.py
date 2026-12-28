@@ -81,7 +81,7 @@ def html(s):
     for asset in ("1ct550z-8g09p.css","2kos_0dg8y6xy.js","3gtdg9bb1rzau.js","favicon.svg","logo.png"):
         s=s.replace('/'+asset,'/'+asset+'?v=snowball4')
     s=s.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
-    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=3"></script>',1)
+    return s.replace('<head>','<head><script src="/snowball/snowball.js?v=4"></script>',1)
 
 for key,row in manifest.items():
     src=site/row['path']
