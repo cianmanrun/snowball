@@ -51,6 +51,20 @@ At first activation the worker reads the mint-specific vault history before the 
 - Shares use entry SOL weights. The upper bound is 20% of raw tokens acquired in that buy. Rounding dust, forfeited and excess tokens roll forward into a later funded round. The calculator is illustrative. Current rules make no price or return guarantee.
 - A preflight simulation must succeed. The SQLite outbox persists signed bytes before transmission. Retries reuse the same bytes. Finalized signatures plus actual token balance changes determine receipts. An ambiguous expired signature or a failed payout stops that queue until reviewed. Never delete the ledger or sign a replacement without reconciliation.
 
+## Launch rehearsal and supervised publishing
+
+Use the engine directory and Node 24. The following checks do not sign or publish.
+
+- `npm test` covers deterministic order, funding provenance, duplicate delivery, restart, reserve constraints and publication guards. Transactions in the offline suite use ephemeral test identities.
+- `python -B test/smoke.py` uses Python Playwright with installed Chrome. All browser traffic is intercepted, including mint changes and the reward service. This exercises both viewport sizes, downtime, wallet results and payout history without changing public data.
+- `node --env-file=PRIVATE_ENV operate.cjs --check` reads the GitHub launch branch, the mainnet wallet and the optional local mint. A blank mint returns ready=false.
+- `node --env-file=PRIVATE_ENV rehearse.cjs CURVE_REFERENCE_MINT POOL_REFERENCE_MINT` builds unsigned transactions from public data. It checks a simulated fill, then simulates a combined purchase and one-unit token transfer to an ephemeral recipient. The sample needs a liquid SOL pair. Quotes can expire or fail slippage checks.
+- `node relay.cjs --probe` tests a disposable HTTPS tunnel with only a random challenge attached. No worker is required. The probe closes the tunnel when it exits.
+
+For an approved launch, pin both local mint fields, enable execution locally, and provide PUBLIC_ORIGIN pointing to a dedicated HTTPS reverse proxy. Alternatively TEMPORARY_RELAY=yes explicitly selects a temporary cloudflared endpoint. Run `node --env-file=PRIVATE_ENV operate.cjs --run`. This command can move real funds and update the public launch branch. Keep the process running. Do not also run a second worker for this ledger. The local signer is never uploaded. Only the three public JSON paths are proxied in temporary mode. The supervisor publishes the URL after the worker and remote response match the approved mint. It attempts to replace a dropped temporary endpoint without restarting execution. A public config cannot choose a mint for the signer.
+
+Temporary tunnels do not guarantee uptime. Use stable hosting, a named HTTPS origin and an archive-capable private RPC for sustained production traffic. Public endpoint issues can delay public updates even when the local executor is healthy. A new release requires an operator to verify the local configuration after a machine restart.
+
 ## Maintenance
 
 Create a file named PAUSE inside DATA_DIR to stop new submissions. Previously submitted transactions may still finalize. Stop the process before backing up both database and outbox. Do not run two independent execution databases against the same wallet. Watch slot lag, pending orders, account reserves, signer access and RPC rate limits. On any anomaly stop the process and compare the outbox signature with finalized chain history. The worker deliberately has no remote cash-out, key export or manual retry endpoint.

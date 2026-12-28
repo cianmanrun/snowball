@@ -64,7 +64,7 @@ function trades(tx){
     const buf=Buffer.from(bs58.decode(i.data));
     if(buf.subarray(0,8).toString('hex')!=='e445a52e51cb9a1d')continue;
     const event=coder.decode(buf.subarray(8).toString('base64'));
-    if(event)cpi.push({...event,program:i.programId});
+    if(event)cpi.push({...event,program:String(i.programId)});
   }
   if(cpi.some(x=>/^(buy|sell|trade)Event$/.test(x.name)))return cpi;
   const stack=[],logs=[];
@@ -108,7 +108,25 @@ function events(tx,coin,policy){
     const units=BigInt(String(d.tokenAmount??(buy?d.baseAmountOut:d.baseAmountIn)));
     const sol=BigInt(String(event.name==='tradeEvent'?(d.solAmount.isZero()?d.quoteAmount:d.solAmount):(buy?d.userQuoteAmountIn:d.quoteAmountOut)));
     const b=bals.find(b=>b.wallet===wallet&&b.delta===(buy?units:-units));
-    if(b&&units>0n&&sol>0n)add({kind:buy?'buy':'sell',wallet,account:b.account,sol,units});
+    if(b&&units>0n&&sol>0n){
+      let spend=sol;
+      if(buy&&event.name==='tradeEvent'&&wallet===policy.operator){
+        // Curve solAmount excludes the protocol and creator fees. PumpSwap's
+        // userQuoteAmountIn already includes them. Do not count rent or gas.
+        spend=0n;
+        for(const group of tx.meta.innerInstructions||[]){
+          if(tx.transaction.message.instructions[group.index]?.programId!==program)continue;
+          for(const ix of group.instructions){
+            const info=ix.parsed?.info;
+            if(ix.program==='system'&&ix.parsed?.type==='transfer'&&info.source===wallet){
+              yes(Number.isSafeInteger(info.lamports)&&info.lamports>=0,'Invalid buy transfer');
+              spend+=BigInt(info.lamports);
+            }
+          }
+        }
+      }
+      add({kind:buy?'buy':'sell',wallet,account:b.account,sol,units,spend});
+    }
   }
   return out;
 }

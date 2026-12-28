@@ -108,7 +108,8 @@ async function settle(c,coin,pol,s,job,pending){
   if(job.kind==='buy'){
     const fill=events(tx,coin,pol).find(x=>x.kind==='buy'&&x.wallet===pol.operator);
     yes(fill,'No verified buy fill');
-    receipt(s,job.id,fill);
+    yes(fill.spend>=fill.sol&&fill.spend<=job.sol,'Exact buy cost cannot be reconciled');
+    receipt(s,job.id,{...fill,sol:fill.spend});
   }else{
     const delta=flows(tx,coin.address);
     yes(delta.some(b=>b.wallet===pol.operator&&b.delta===-job.units)&&delta.some(b=>b.wallet===job.wallet&&b.delta===job.units),'Transfer mismatch');
