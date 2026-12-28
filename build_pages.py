@@ -8,6 +8,7 @@ base = Path(__file__).resolve().parent
 site = base / 'site'
 out = base / 'docs'
 prefix = '/snowball'
+X_PROFILE = 'https://x.com/WatchItSnowball'
 manifest = json.loads((base / 'manifest.json').read_bytes())
 theme = dict(zip('1F1B29 FFF4DD FFFCF1 FAE2BA A8A8AC 5E5E5C D4D5D7 EDBE7C CB8B47 DE3B50 F58A93 A92338'.split(),[COLORS[c] for c in 'Kvwcgdlbsrpm']))
 theme.update(dict(A7DCC9='#BDE5FF', A7DCC8='#BDE5FF'))
@@ -53,10 +54,7 @@ def frontend(js,home):
     jsx='(0,'+renderer+'.jsx)'
     pending='(0,'+renderer+'.jsxs)("div",{className:"sc-chip prelaunch",children:['+jsx+'("b",{children:"$SNOWBALL"}),'+jsx+'("code",{children:"CA TBA"})]})'
     js=replace_once(js,'if(!'+addr+')return null;let d=async','if(!'+addr+')return '+pending+';let d=async')
-    js=replace_once(js,'x:"https://x.com/scooponsol"','x:null')
-    js=replace_once(js,var+'.y.links.x&&'+jsx+'("a",',jsx+'("a",')
-    js=replace_once(js,'href:'+var+'.y.links.x,target:"_blank",rel:"noopener noreferrer","aria-label":"Snowball on X"',
-        'href:'+var+'.y.links.x||void 0,"aria-disabled":!'+var+'.y.links.x||void 0,"aria-label":"Snowball on X",title:"X account pending"')
+    js=replace_once(js,'x:"https://x.com/scooponsol"',f'x:"{X_PROFILE}"')
     if home:
         js=replace_once(js,'children:e}):null},"Z",0,d]', 'children:e}):'+jsx+'("button",{disabled:!0,type:"button",className:t,title:"Waiting for the token launch",children:e})},"Z",0,d]')
     for endpoint in ('coin','state','paid'):
@@ -78,10 +76,10 @@ def html(s):
     s=s.replace('id="scoops"','id="rounds"')
     s=s.replace('/favicon.svg','/snowball/favicon.svg').replace('/logo.png','/snowball/logo.png')
     s=replace_once(s,'<a class="sc-x" href="https://x.com/scooponsol" target="_blank" rel="noopener noreferrer"',
-        '<div class="sc-chip prelaunch"><b>$SNOWBALL</b><code>CA TBA</code></div><a class="sc-x" aria-disabled="true" title="X account pending"')
+        f'<div class="sc-chip prelaunch"><b>$SNOWBALL</b><code>CA TBA</code></div><a class="sc-x" href="{X_PROFILE}" target="_blank" rel="noopener noreferrer"')
     s=s.replace('</dl></div></section>','</dl><button disabled="" type="button" class="sc-btn" title="Waiting for the token launch">Buy $SNOWBALL</button></div></section>')
     for asset in ("1ct550z-8g09p.css","2kos_0dg8y6xy.js","3gtdg9bb1rzau.js","favicon.svg","logo.png"):
-        s=s.replace('/'+asset,'/'+asset+'?v=snowball2')
+        s=s.replace('/'+asset,'/'+asset+'?v=snowball3')
     s=s.replace('After launch, a sell of at least 0.5 SOL can open a round.', 'A sell of at least 0.5 SOL can open a funded round.')
     return s.replace('<head>','<head><script src="/snowball/snowball.js?v=2"></script>',1)
 
