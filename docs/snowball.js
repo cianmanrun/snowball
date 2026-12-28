@@ -20,17 +20,20 @@
   async function refresh() {
     const now = Date.now();
     if (inflight) return inflight;
-    if (now-loaded < 1800 || (document.hidden && loaded)) return cfg;
+    if (now-loaded < (cfg.ca&&!cfg.preview?1800:500) || (document.hidden && loaded)) return cfg;
     inflight = (async()=>{
       try {
-        const r = await fetch(root+"?v="+Math.floor(now/2000),{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(6000)});
+        const r = await fetch(root+"?v="+Math.floor(now/(cfg.ca&&!cfg.preview?2000:750)),{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(3500)});
         if(!r.ok) throw Error("configuration unavailable");
-        const {ca,api}=await r.json();
+        const {ca:official,api,previewCa,previewUntil}=await r.json();
+        const preview=official===null&&!api&&!!previewCa&&Number.isSafeInteger(previewUntil)&&previewUntil>Date.now();
+        const ca=preview?previewCa:official;
         if(ca!==null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca)) throw Error("bad mint");
         if(api && (new URL(api).protocol!=="https:" || new URL(api).origin!==api)) throw Error("bad API origin");
-        if(cfg.ca!==ca || cfg.api!==api) {
-          if(cfg.ca && cfg.ca!==ca) { location.reload();return cfg; }
-          cfg={ca,api,buyUrl:ca?"https://pump.fun/coin/"+ca:null};
+        if(cfg.ca!==ca || cfg.api!==api || !!cfg.preview!==preview) {
+          if(cfg.ca&&!cfg.preview&&cfg.ca!==ca){location.reload();return cfg;}
+          cfg={ca,api,preview,buyUrl:ca?"https://pump.fun/coin/"+ca:null};
+          document.documentElement.toggleAttribute("data-ca-test",preview);
           status(!ca?"":api?"Checking reward service…":"Rewards not active");
         }
         loaded=now;
@@ -44,7 +47,7 @@
     if(path==="coin")return response(cfg);
     const fallback=()=>response({mint:ca,offline:!!ca,rows:[]});
     if(!ca || !api) {
-      if(ca)status("Rewards not active");
+      if(ca)status(cfg.preview?"Test address · Rewards off":"Rewards not active");
       else if(loaded)status("");
       return fallback();
     }

@@ -14,3 +14,7 @@ button.sc-btn[disabled],button.sc-btn[disabled]:hover{cursor:not-allowed;backgro
 @media(max-width:410px){.sc-bar .sc-name span{font-size:19px}.sc-bar .sc-name svg{width:35px}.sc-bar nav{font-size:14px}.sc-bar .sc-in,.sc-bar nav{gap:8px}}
 @media(max-width:365px){.sc-bar .sc-name svg{width:28px}.sc-bar .sc-name span{font-size:16px}.sc-bar .sc-in{padding-inline:5px;gap:6px}.sc-bar nav,.sc-bar .sc-chip code{font-size:12px}.sc-bar-end{gap:4px}}
 
+
+html[data-ca-test] body:before{content:"CA TEST ONLY  /  This token is not Snowball. Rewards are off.";display:block;background:#10284b;color:#fff;font:600 14px/1.45 system-ui;text-align:center;padding:7px 10px}
+html[data-ca-test] .sc-chip b{font-size:0}
+html[data-ca-test] .sc-chip b:after{content:"TEST CA";font-size:13px}
